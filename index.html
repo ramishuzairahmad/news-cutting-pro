@@ -376,7 +376,7 @@
         <input type="range" id="in-image-col" min="1" max="3" step="1" value="1">
       </div>
       <div class="field">
-        <label><input type="checkbox" id="in-compact"> لمبی خبر ایک پیج میں سمٹ جائے (لمبائی کم ہو، کالم خود بڑھیں گے)</label>
+        <label><input type="checkbox" id="in-compact" checked> لمبی خبر ایک پیج میں سمٹ جائے (لمبائی کم ہو، کالم خود بڑھیں گے)</label>
       </div>
     </div>
 
@@ -408,7 +408,7 @@
       </div>
       <div class="swatches" id="sw-body"><span class="sw-label">متن کا رنگ:</span></div>
       <div class="field-head" style="margin-top:8px;">
-        <label><input type="checkbox" id="in-equal-cols"> کالم برابر کریں (auto) — تمام کالم ایک ہی لائن پر ختم ہوں</label>
+        <label><input type="checkbox" id="in-equal-cols" checked> کالم برابر کریں (auto) — تمام کالم ایک ہی لائن پر ختم ہوں</label>
       </div>
       <div class="field-head" style="margin-top:8px;">
         <label>لائنیں فی کالم:</label>
@@ -539,19 +539,6 @@
       img.src = ev.target.result;
       img.style.display = 'inline-block';
       applyLogoSize();
-      // Logo yaad rakho taake agli dafa dobara na lagana pare
-      const probe = new Image();
-      probe.onload = () => {
-        try {
-          const sc = Math.min(1, 1000 / (probe.naturalWidth || 1000));
-          const c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(probe.naturalWidth * sc));
-          c.height = Math.max(1, Math.round(probe.naturalHeight * sc));
-          c.getContext('2d').drawImage(probe, 0, 0, c.width, c.height);
-          localStorage.setItem('ncp-logo', c.toDataURL('image/png'));
-        } catch (e2) { /* jagah na ho to koi baat nahi */ }
-      };
-      probe.src = ev.target.result;
     };
     r.readAsDataURL(f);
   });
@@ -1083,6 +1070,9 @@
         icol.value = String(target);
         $('img-col-val').textContent = String(target);
       }
+      if (parseInt(sizeEl.value, 10) >= 100) {
+        sizeEl.value = '60';
+      }
     }
     applyImageLayout();
   });
@@ -1120,8 +1110,6 @@
   // cutting aik hi decent picture mein aa jaye. Slider se haath se
   // ghataaya hua count tabdeel nahi hota jab tak text dobara na badle.
   function fitToPage() {
-    // Column ki tadad sirf user badalta hai — khud kabhi nahi barhti.
-    return;
     if (!$('in-compact').checked) return;
     if (__ncpDefer) return; // ruka hua hisaab chalne ke baad khud ho jayega
     const prev = $('preview');
@@ -1210,7 +1198,10 @@
     const body = $('pv-body');
     const w = body.clientWidth || 1400;
     const gap = parseFloat(getComputedStyle(body).columnGap) || 20;
-    // Column ki tadad user ki chuni hui hi rehti hai (slider/button wali)
+    let n = Math.floor((w + gap) / (v + gap));
+    if (n < 1) n = 1;
+    if (n > 5) n = 5;
+    $('in-columns').value = String(n);
     applyColumnsOnly();
   }
   // Chaudai lagane ke liye compact band karna parta hai (compact mein
@@ -1289,13 +1280,11 @@
   $('btn-font-minus').addEventListener('click', () => {
     const el = $('in-font-body');
     el.value = Math.max(12, (parseFloat(el.value) || 32) - 5);
-    ncpMarkBase('fs');
     applyFontSizes();
   });
   $('btn-font-plus').addEventListener('click', () => {
     const el = $('in-font-body');
     el.value = Math.min(100, (parseFloat(el.value) || 32) + 5);
-    ncpMarkBase('fs');
     applyFontSizes();
   });
 
@@ -1316,6 +1305,11 @@
   // "kaam nahi karta" lagta tha. Checkbox khud uncheck ho jata hai;
   // dobara check karne par equalizer phir se line-height adjust kar sakta hai.
   $('in-line-height').addEventListener('input', () => {
+    const eq = $('in-equal-cols');
+    if (eq && eq.checked) {
+      eq.checked = false;
+      try { localStorage.setItem('ncp-equal-cols', '0'); } catch (e) { /* ignore */ }
+    }
     applyLineHeight();
   });
 
@@ -1327,39 +1321,9 @@
   // nahi badli jati (pehle wali hi rehti hai).
   let __ncpEqualizing = false;
   let __ncpLastMode = null;
-  // User ki apni lagayi hui font size / lainon ka fasla (base). Equalizer
-  // hamesha isi se shuru hota hai aur save bhi yehi hoti hai — taake
-  // tasveer hilane par size barhta na chala jaye aur setting wapas na badle.
-  let __ncpBaseFs = null, __ncpBaseLh = null;
-  function ncpMarkBase(which) {
-    if (__ncpEqualizing) return;
-    if (which !== 'lh' || __ncpBaseFs === null) __ncpBaseFs = $('in-font-body').value;
-    if (which !== 'fs' || __ncpBaseLh === null) __ncpBaseLh = $('in-line-height').value;
-  }
-  function ncpRestoreBase() {
-    if (__ncpBaseFs === null || __ncpBaseLh === null) return false;
-    if ($('in-font-body').value === __ncpBaseFs && $('in-line-height').value === __ncpBaseLh) return false;
-    const was = __ncpEqualizing;
-    __ncpEqualizing = true;
-    $('in-line-height').value = __ncpBaseLh;
-    $('line-height-val').textContent = __ncpBaseLh;
-    $('pv-body').style.lineHeight = __ncpBaseLh;
-    $('in-font-body').value = __ncpBaseFs;
-    applyFontSizes();
-    __ncpEqualizing = was;
-    return true;
-  }
-  window.addEventListener('input', e => {
-    const id = e.target && e.target.id;
-    if (id === 'in-font-body') ncpMarkBase('fs');
-    else if (id === 'in-line-height') ncpMarkBase('lh');
-  }, true);
   function equalizeColumns(fillMode) {
     if (__ncpEqualizing) return;
     if (!$('in-equal-cols') || !$('in-equal-cols').checked) return;
-    if (__ncpBaseFs === null) ncpMarkBase();
-    // Pehle user ki apni setting par wapas jao, phir wahan se barabar karo
-    if (ncpRestoreBase()) fillMode = __ncpLastMode;
     if (fillMode !== 'photo-min') return;
     const body = $('pv-body');
     const imgs = $('pv-images');
@@ -1408,18 +1372,14 @@
   }
   $('in-equal-cols').addEventListener('change', e => {
     try { localStorage.setItem('ncp-equal-cols', e.target.checked ? '1' : '0'); } catch (err) { /* ignore */ }
-    if (!e.target.checked) ncpRestoreBase();
     placeImageInColumn();
   });
 
-  let __ncpLinesUserSet = false;
   // Asal lines-fi-column dikhana (slider ki value + display update)
   function updateLinesPerColDisplay() {
     const el = $('in-lines-per-col');
     if (!el) return;
     if (__ncpLinesDragging) return;
-    // User ne khud lainen set ki hon to slider wahin rahe (khud na hile)
-    if (__ncpLinesUserSet) { $('lines-per-col-val').textContent = el.value; return; }
     const body = $('pv-body');
     const fs = parseFloat($('in-font-body').value) || 32;
     const lh = parseFloat($('in-line-height').value) || 1.5;
@@ -1460,12 +1420,8 @@
     }
     body.style.fontSize = '';
     $('in-font-body').value = String(best);
-    ncpMarkBase('fs');
-    __ncpLinesUserSet = true;
-    try { localStorage.setItem('ncp-lines-target', String(target)); } catch (e) { /* ignore */ }
     applyFontSizes();
-    $('in-lines-per-col').value = String(target);
-    $('lines-per-col-val').textContent = String(target);
+    updateLinesPerColDisplay();
   }
   $('in-lines-per-col').addEventListener('input', applyLinesPerCol);
   // Lines slider khainchte waqt display us ko wapas na badle
@@ -1532,29 +1488,16 @@
     btn.textContent = 'ڈاؤن لوڈ کریں';
   });
 
-  // ---- Settings yaad rakhna: jo user ne lagaya wohi rahe ----
-  const NCP_SET_KEY = 'ncp-settings-v2';
-  const NCP_SET_IDS = ['in-logo-size', 'in-logo-align', 'in-logo-full', 'in-date-size',
-    'in-font-heading', 'in-font-sub', 'in-font-body', 'in-body-bold', 'in-line-height',
-    'in-columns', 'in-col-width', 'in-compact', 'in-equal-cols',
-    'in-image-size', 'in-image-pos', 'in-image-full', 'in-image-radius',
-    'in-image-span', 'in-image-span-auto', 'in-image-col',
-    'in-caption-size', 'in-download-exact', 'in-zoom'];
-  function ncpSaveSettings() {
-    const o = {};
-    NCP_SET_IDS.forEach(id => {
-      const el = $(id);
-      if (!el) return;
-      o[id] = el.type === 'checkbox' ? el.checked : el.value;
-    });
-    if ($('in-equal-cols').checked && __ncpBaseFs !== null) {
-      o['in-font-body'] = __ncpBaseFs; o['in-line-height'] = __ncpBaseLh;
-    }
-    try { localStorage.setItem(NCP_SET_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ }
-  }
-
   // Default date = today
   (function init() {
+    // Aik dafa ka reset (29 Nov 2026): purani save shuda settings saaf karo
+    // taake tool bilkul shuru jaisi default settings par khule.
+    try {
+      if (localStorage.getItem('ncp-reset-done') !== '2026-11-29') {
+        Object.keys(localStorage).filter(k => k.indexOf('ncp-') === 0).forEach(k => localStorage.removeItem(k));
+        localStorage.setItem('ncp-reset-done', '2026-11-29');
+      }
+    } catch (e) { /* ignore */ }
     const t = urduLongDate(new Date());
     $('in-date').value = t;
     $('pv-date').textContent = t;
@@ -1577,6 +1520,11 @@
     try {
       const lh = localStorage.getItem('ncp-line-height');
       if (lh !== null) $('in-line-height').value = lh;
+    } catch (e) { /* ignore */ }
+    // Equal-cols setting wapas lagao (default: ON)
+    try {
+      const eq = localStorage.getItem('ncp-equal-cols');
+      if (eq !== null) $('in-equal-cols').checked = eq === '1';
     } catch (e) { /* ignore */ }
     // Download-exact setting wapas lagao (default: ON)
     try {
@@ -1609,38 +1557,6 @@
       setTextColor('caption', savedText.caption || '');
       setTextColor('body', savedText.body || '');
     } catch (e) { /* ignore */ }
-    // ---- Tamam settings wahin se shuru hon jahan chhori thin ----
-    let __st = null;
-    try { __st = JSON.parse(localStorage.getItem(NCP_SET_KEY) || 'null'); } catch (e) { __st = null; }
-    if (__st) {
-      if (__st['in-columns'] != null) {
-        $('in-columns').value = __st['in-columns'];
-        const n0 = colCountVal();
-        $('in-image-span').max = n0;
-        $('in-image-col').max = n0;
-      }
-      NCP_SET_IDS.forEach(id => {
-        const el = $(id);
-        if (!el || __st[id] == null || id === 'in-columns') return;
-        if (el.type === 'checkbox') el.checked = !!__st[id];
-        else el.value = __st[id];
-      });
-    }
-    try {
-      const lt = localStorage.getItem('ncp-lines-target');
-      if (lt !== null) { $('in-lines-per-col').value = lt; $('lines-per-col-val').textContent = lt; __ncpLinesUserSet = true; }
-    } catch (e) { /* ignore */ }
-    ncpMarkBase();
-    try {
-      const lg = localStorage.getItem('ncp-logo');
-      if (lg) { $('pv-logo').src = lg; $('pv-logo').style.display = 'inline-block'; }
-    } catch (e) { /* ignore */ }
-    $('in-compact').checked = false;
-    { const cl = $('in-compact').closest('label'); if (cl) cl.style.display = 'none'; }
-    $('pv-logo-wrap').className = 'align-' + $('in-logo-align').value;
-    $('in-image-span').disabled = $('in-image-span-auto').checked;
-    $('img-col-val').textContent = $('in-image-col').value;
-    applyLogoSize();
     applyFontSizes();
     applyColWidth();
     applyColumns();
@@ -1649,14 +1565,6 @@
     applyCaptionSize();
     updateDividers();
     updateLinesPerColDisplay();
-    if (__st && __st['in-zoom'] != null) setZoom((parseFloat(__st['in-zoom']) || 100) / 100);
-    // Har tabdeeli ke baad (thori der ruk kar) tamam settings save
-    let __saveT = null;
-    const __queueSave = () => { clearTimeout(__saveT); __saveT = setTimeout(ncpSaveSettings, 500); };
-    window.addEventListener('input', __queueSave);
-    window.addEventListener('change', __queueSave);
-    window.addEventListener('click', __queueSave);
-    window.addEventListener('pagehide', ncpSaveSettings);
     // Font load hone ke baad layout dobara lagao — font na hone par
     // napi hui unchai ghalat ho sakti hai (fallback font chaura hota hai)
     if (document.fonts && document.fonts.ready) {
