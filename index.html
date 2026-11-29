@@ -1290,11 +1290,13 @@
   $('btn-font-minus').addEventListener('click', () => {
     const el = $('in-font-body');
     el.value = Math.max(12, (parseFloat(el.value) || 32) - 5);
+    ncpMarkBase('fs');
     applyFontSizes();
   });
   $('btn-font-plus').addEventListener('click', () => {
     const el = $('in-font-body');
     el.value = Math.min(100, (parseFloat(el.value) || 32) + 5);
+    ncpMarkBase('fs');
     applyFontSizes();
   });
 
@@ -1326,9 +1328,39 @@
   // nahi badli jati (pehle wali hi rehti hai).
   let __ncpEqualizing = false;
   let __ncpLastMode = null;
+  // User ki apni lagayi hui font size / lainon ka fasla (base). Equalizer
+  // hamesha isi se shuru hota hai aur save bhi yehi hoti hai — taake
+  // tasveer hilane par size barhta na chala jaye aur setting wapas na badle.
+  let __ncpBaseFs = null, __ncpBaseLh = null;
+  function ncpMarkBase(which) {
+    if (__ncpEqualizing) return;
+    if (which !== 'lh' || __ncpBaseFs === null) __ncpBaseFs = $('in-font-body').value;
+    if (which !== 'fs' || __ncpBaseLh === null) __ncpBaseLh = $('in-line-height').value;
+  }
+  function ncpRestoreBase() {
+    if (__ncpBaseFs === null || __ncpBaseLh === null) return false;
+    if ($('in-font-body').value === __ncpBaseFs && $('in-line-height').value === __ncpBaseLh) return false;
+    const was = __ncpEqualizing;
+    __ncpEqualizing = true;
+    $('in-line-height').value = __ncpBaseLh;
+    $('line-height-val').textContent = __ncpBaseLh;
+    $('pv-body').style.lineHeight = __ncpBaseLh;
+    $('in-font-body').value = __ncpBaseFs;
+    applyFontSizes();
+    __ncpEqualizing = was;
+    return true;
+  }
+  window.addEventListener('input', e => {
+    const id = e.target && e.target.id;
+    if (id === 'in-font-body') ncpMarkBase('fs');
+    else if (id === 'in-line-height') ncpMarkBase('lh');
+  }, true);
   function equalizeColumns(fillMode) {
     if (__ncpEqualizing) return;
     if (!$('in-equal-cols') || !$('in-equal-cols').checked) return;
+    if (__ncpBaseFs === null) ncpMarkBase();
+    // Pehle user ki apni setting par wapas jao, phir wahan se barabar karo
+    if (ncpRestoreBase()) fillMode = __ncpLastMode;
     if (fillMode !== 'photo-min') return;
     const body = $('pv-body');
     const imgs = $('pv-images');
@@ -1377,14 +1409,18 @@
   }
   $('in-equal-cols').addEventListener('change', e => {
     try { localStorage.setItem('ncp-equal-cols', e.target.checked ? '1' : '0'); } catch (err) { /* ignore */ }
+    if (!e.target.checked) ncpRestoreBase();
     placeImageInColumn();
   });
 
+  let __ncpLinesUserSet = false;
   // Asal lines-fi-column dikhana (slider ki value + display update)
   function updateLinesPerColDisplay() {
     const el = $('in-lines-per-col');
     if (!el) return;
     if (__ncpLinesDragging) return;
+    // User ne khud lainen set ki hon to slider wahin rahe (khud na hile)
+    if (__ncpLinesUserSet) { $('lines-per-col-val').textContent = el.value; return; }
     const body = $('pv-body');
     const fs = parseFloat($('in-font-body').value) || 32;
     const lh = parseFloat($('in-line-height').value) || 1.5;
@@ -1425,8 +1461,12 @@
     }
     body.style.fontSize = '';
     $('in-font-body').value = String(best);
+    ncpMarkBase('fs');
+    __ncpLinesUserSet = true;
+    try { localStorage.setItem('ncp-lines-target', String(target)); } catch (e) { /* ignore */ }
     applyFontSizes();
-    updateLinesPerColDisplay();
+    $('in-lines-per-col').value = String(target);
+    $('lines-per-col-val').textContent = String(target);
   }
   $('in-lines-per-col').addEventListener('input', applyLinesPerCol);
   // Lines slider khainchte waqt display us ko wapas na badle
@@ -1508,6 +1548,9 @@
       if (!el) return;
       o[id] = el.type === 'checkbox' ? el.checked : el.value;
     });
+    if ($('in-equal-cols').checked && __ncpBaseFs !== null) {
+      o['in-font-body'] = __ncpBaseFs; o['in-line-height'] = __ncpBaseLh;
+    }
     try { localStorage.setItem(NCP_SET_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ }
   }
 
@@ -1584,6 +1627,11 @@
         else el.value = __st[id];
       });
     }
+    try {
+      const lt = localStorage.getItem('ncp-lines-target');
+      if (lt !== null) { $('in-lines-per-col').value = lt; $('lines-per-col-val').textContent = lt; __ncpLinesUserSet = true; }
+    } catch (e) { /* ignore */ }
+    ncpMarkBase();
     try {
       const lg = localStorage.getItem('ncp-logo');
       if (lg) { $('pv-logo').src = lg; $('pv-logo').style.display = 'inline-block'; }
