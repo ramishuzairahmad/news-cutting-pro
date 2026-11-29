@@ -1120,6 +1120,8 @@
   // cutting aik hi decent picture mein aa jaye. Slider se haath se
   // ghataaya hua count tabdeel nahi hota jab tak text dobara na badle.
   function fitToPage() {
+    // Column ki tadad sirf user badalta hai — khud kabhi nahi barhti.
+    return;
     if (!$('in-compact').checked) return;
     if (__ncpDefer) return; // ruka hua hisaab chalne ke baad khud ho jayega
     const prev = $('preview');
@@ -1208,10 +1210,7 @@
     const body = $('pv-body');
     const w = body.clientWidth || 1400;
     const gap = parseFloat(getComputedStyle(body).columnGap) || 20;
-    let n = Math.floor((w + gap) / (v + gap));
-    if (n < 1) n = 1;
-    if (n > 5) n = 5;
-    $('in-columns').value = String(n);
+    // Column ki tadad user ki chuni hui hi rehti hai (slider/button wali)
     applyColumnsOnly();
   }
   // Chaudai lagane ke liye compact band karna parta hai (compact mein
@@ -1636,6 +1635,8 @@
       const lg = localStorage.getItem('ncp-logo');
       if (lg) { $('pv-logo').src = lg; $('pv-logo').style.display = 'inline-block'; }
     } catch (e) { /* ignore */ }
+    $('in-compact').checked = false;
+    { const cl = $('in-compact').closest('label'); if (cl) cl.style.display = 'none'; }
     $('pv-logo-wrap').className = 'align-' + $('in-logo-align').value;
     $('in-image-span').disabled = $('in-image-span-auto').checked;
     $('img-col-val').textContent = $('in-image-col').value;
