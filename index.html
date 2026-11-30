@@ -376,7 +376,7 @@
         <input type="range" id="in-image-col" min="1" max="3" step="1" value="1">
       </div>
       <div class="field">
-        <label><input type="checkbox" id="in-compact" checked> لمبی خبر ایک پیج میں سمٹ جائے (لمبائی کم ہو، کالم خود بڑھیں گے)</label>
+        <label style="display:none"><input type="checkbox" id="in-compact"> لمبی خبر ایک پیج میں سمٹ جائے</label>
       </div>
     </div>
 
@@ -929,9 +929,9 @@
     // (chautha column ban jaye) to height aik aik line barha kar dobara
     // dekho (x1.2 se overshoot ho jata tha, is liye line by line).
     let guard = 0;
-    while (guard++ < 12 &&
+    while (guard++ < 600 &&
       (body.scrollWidth > body.clientWidth + 2 || imageColumnIndex() > n)) {
-      h += lineH;
+      h += lineH * (guard > 12 ? 4 : 1);
       body.style.height = h + 'px';
     }
     return mode;
@@ -1110,14 +1110,12 @@
   // cutting aik hi decent picture mein aa jaye. Slider se haath se
   // ghataaya hua count tabdeel nahi hota jab tak text dobara na badle.
   function fitToPage() {
-    if (!$('in-compact').checked) return;
-    if (__ncpDefer) return; // ruka hua hisaab chalne ke baad khud ho jayega
-    const prev = $('preview');
-    let guard = 0;
-    while (prev.clientHeight > 2050 && colCountVal() < 5 && guard++ < 4) {
-      $('in-columns').value = colCountVal() + 1;
-      applyColumnsOnly();
-    }
+    // 30 Nov 2026: column ki tadad ab kabhi khud nahi badalti — jo user
+    // ne rakhi wahi rehti hai, khabar jitni bhi lambi ho.
+    return;
+  }
+  function saveColumns() {
+    try { localStorage.setItem('ncp-columns', String(colCountVal())); } catch (e) { /* ignore */ }
   }
   function applyColumns() {
     applyColumnsOnly();
@@ -1129,6 +1127,7 @@
     $('in-col-width').value = '0';
     applyColWidth();
     applyColumnsOnly();
+    saveColumns();
   });
   // Column quick buttons (1, 2, 3, 4) — chhoti khabar ke liye 1 bhi
   document.querySelectorAll('.col-btns button').forEach(b => {
@@ -1137,6 +1136,7 @@
       $('in-col-width').value = '0';
       applyColWidth();
       applyColumnsOnly();
+      saveColumns();
     });
   });
   $('in-compact').addEventListener('change', () => {
@@ -1510,6 +1510,11 @@
         if (saved.b) $('in-font-body').value = saved.b;
         if (typeof saved.bold === 'boolean') $('in-body-bold').checked = saved.bold;
       }
+    } catch (e) { /* ignore */ }
+    // Pehle rakhi hui column ki tadad wapas lagao (agar ho)
+    try {
+      const nc = parseInt(localStorage.getItem('ncp-columns'), 10);
+      if (nc >= 1 && nc <= 5) $('in-columns').value = String(nc);
     } catch (e) { /* ignore */ }
     // Pehle save ki hui column chaudai wapas lagao (agar ho)
     try {
