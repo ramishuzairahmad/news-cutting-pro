@@ -310,6 +310,7 @@
         <span class="fs-inline"><input type="range" id="in-date-size" min="12" max="60" step="2" value="24"> <span class="fs-val" id="date-size-val">24</span> px</span>
       </div>
       <div class="swatches" id="sw-date"><span class="sw-label">رنگ:</span></div>
+      <div class="swatches" id="sw-date-strip"><span class="sw-label">پٹی کا رنگ:</span></div>
     </div>
 
     <div class="field">
@@ -395,6 +396,7 @@
         <span class="fs-inline"><input type="range" id="in-caption-size" min="18" max="80" step="2" value="36"> <span class="fs-val" id="caption-size-val">36</span> px</span>
       </div>
       <div class="swatches" id="sw-caption"><span class="sw-label">رنگ:</span></div>
+      <div class="swatches" id="sw-caption-strip"><span class="sw-label">پٹی کا رنگ:</span></div>
     </div>
 
     <div class="field">
@@ -587,7 +589,7 @@
 
   // ---- Heading ke rang (chhote color icons: jis rang ko chuno, usi
   // heading ki background wohi rang ho jaye, akhbaar colorful banane ke liye) ----
-  const HEADING_COLORS = ['#111111', '#0b6e2f', '#b01e28', '#1e4fa3', '#7b1e26', '#0f6b6b', '#5b2a86'];
+  const HEADING_COLORS = ['#111111', '#d90429', '#ff6d00', '#ffb703', '#06a94d', '#0096c7', '#3a0ca3', '#9d0208'];
   function applyMainColor(color) {
     const el = $('pv-main-heading');
     el.style.backgroundColor = color || '';
@@ -673,6 +675,53 @@
   buildTextSwatches('sw-date', 'date');
   buildTextSwatches('sw-caption', 'caption');
   buildTextSwatches('sw-body', 'body');
+
+  // ---- Tasveer ke neeche wali patti (caption strip) ke rang ----
+  // 8 highlighted attractive rang. Rang chunne par patti ka background
+  // wohi rang aur text safed ho jata hai; clear dabane par patti wapas
+  // baghair background ke, text apne pehle rang par.
+  const STRIP_COLORS = ['#d90429', '#ff6d00', '#ffb703', '#06a94d', '#0096c7', '#3a0ca3', '#9d0208', '#111111'];
+  function applyStripColor(color, target) {
+    const el = $(target === 'date' ? 'pv-date' : 'pv-caption');
+    el.style.backgroundColor = color || '';
+    el.style.padding = color ? '4px 10px' : '';
+    if (color) {
+      el.style.color = '#ffffff';
+    } else {
+      try {
+        const savedText = JSON.parse(localStorage.getItem('ncp-text-colors') || '{}');
+        el.style.color = savedText[target === 'date' ? 'date' : 'caption'] || '';
+      } catch (e) { el.style.color = ''; }
+    }
+  }
+  function setStripColor(color, target) {
+    target = target || 'caption';
+    applyStripColor(color, target);
+    $(target === 'date' ? 'sw-date-strip' : 'sw-caption-strip').querySelectorAll('.swatch').forEach(s => s.classList.toggle('sel', s.dataset.color === color));
+    try { localStorage.setItem(target === 'date' ? 'ncp-date-strip' : 'ncp-caption-strip', color); } catch (e) { /* ignore */ }
+  }
+  function buildStripSwatches(boxId, target) {
+    const box = $(boxId);
+    STRIP_COLORS.forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch';
+      b.style.backgroundColor = c;
+      b.title = c;
+      b.dataset.color = c;
+      b.addEventListener('click', () => setStripColor(c, target));
+      box.appendChild(b);
+    });
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'swatch clear';
+    clear.title = 'پٹی کا رنگ ہٹاؤ';
+    clear.dataset.color = '';
+    clear.addEventListener('click', () => setStripColor('', target));
+    box.appendChild(clear);
+  }
+  buildStripSwatches('sw-caption-strip', 'caption');
+  buildStripSwatches('sw-date-strip', 'date');
 
   // ---- Images (up to 4), floated inside the text ----
   $('in-image').addEventListener('change', e => {
@@ -1559,8 +1608,10 @@
     try {
       const savedText = JSON.parse(localStorage.getItem('ncp-text-colors') || '{}');
       setTextColor('date', savedText.date || '');
-      setTextColor('caption', savedText.caption || '');
+      setTextColor('caption', savedText[target === 'date' ? 'date' : 'caption'] || '');
       setTextColor('body', savedText.body || '');
+      setStripColor(localStorage.getItem('ncp-caption-strip') || '');
+      setStripColor(localStorage.getItem('ncp-date-strip') || '', 'date');
     } catch (e) { /* ignore */ }
     applyFontSizes();
     applyColWidth();
